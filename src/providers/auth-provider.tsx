@@ -1,7 +1,7 @@
 "use client"
 
 import { Loader2 } from "lucide-react"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { usePathname, useSearchParams } from "next/navigation"
 import * as React from "react"
 
 import { useAuthStore } from "@/stores/auth-store"
@@ -19,7 +19,6 @@ const publicRoutes = [
 
 export function AuthProvider({ children }: AuthProviderProps) {
   const pathname = usePathname()
-  const router = useRouter()
   const searchParams = useSearchParams()
   const { isAuthenticated, isLoading, checkAuth } = useAuthStore()
   const [isInitialized, setIsInitialized] = React.useState(false)
@@ -45,7 +44,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     if (!isInitialized) return
 
     if (isAuthenticated && isPublicRoute) {
-      router.replace("/")
+      window.location.href = "/"
       return
     }
 
@@ -58,9 +57,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
       if (existingRedirect) {
         loginUrl.searchParams.set("redirect", existingRedirect)
       }
-      router.replace(loginUrl.toString())
+      window.location.href = loginUrl.toString()
     }
-  }, [isInitialized, isAuthenticated, isPublicRoute, isLegalRoute, pathname, router, searchParams])
+  }, [isInitialized, isAuthenticated, isPublicRoute, isLegalRoute, pathname, searchParams])
 
   const shouldShowLoading = !isInitialized || isLoading
 

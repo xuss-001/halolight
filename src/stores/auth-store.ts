@@ -24,6 +24,11 @@ function clearAllCaches() {
   window.scrollTo({ top: 0, left: 0 })
 }
 
+function redirectToLogin() {
+  if (typeof window === "undefined") return
+  window.location.href = "/login"
+}
+
 interface AuthState {
   user: AccountWithToken | null
   accounts: AccountWithToken[]
@@ -110,6 +115,7 @@ export const useAuthStore = create<AuthState>()(
           await authApi.logout()
         } finally {
           clearAllCaches()
+          tokenStorage.clear()
           set({
             user: null,
             token: null,
@@ -118,6 +124,7 @@ export const useAuthStore = create<AuthState>()(
             isAuthenticated: false,
             isLoading: false,
           })
+          redirectToLogin()
         }
       },
 
@@ -152,18 +159,27 @@ export const useAuthStore = create<AuthState>()(
 
           if (nextUser) {
             tokenStorage.setTokens(nextUser.token)
+            set({
+              accounts,
+              user: nextUser,
+              activeAccountId: nextUser.id,
+              token: nextUser.token,
+              isAuthenticated: true,
+              isLoading: false,
+            })
           } else {
+            clearAllCaches()
             tokenStorage.clear()
+            set({
+              accounts: [],
+              user: null,
+              activeAccountId: null,
+              token: null,
+              isAuthenticated: false,
+              isLoading: false,
+            })
+            redirectToLogin()
           }
-
-          set({
-            accounts,
-            user: nextUser,
-            activeAccountId: nextUser?.id ?? null,
-            token: nextUser?.token ?? null,
-            isAuthenticated: Boolean(nextUser),
-            isLoading: false,
-          })
         } catch (error) {
           set({
             error: error instanceof Error ? error.message : "加载账号失败",
@@ -201,8 +217,18 @@ export const useAuthStore = create<AuthState>()(
       },
 
       checkAuth: async () => {
+        set({ isLoading: true })
+
         const token = tokenStorage.getAccessToken()
         const { accounts } = get()
+        const pathname = typeof window !== "undefined" ? window.location.pathname : ""
+        const isPublicOrLegal = 
+          pathname.startsWith("/login") ||
+          pathname.startsWith("/register") ||
+          pathname.startsWith("/forgot-password") ||
+          pathname.startsWith("/reset-password") ||
+          pathname.startsWith("/terms") ||
+          pathname.startsWith("/privacy")
 
         if (!token) {
           clearAllCaches()
@@ -213,6 +239,9 @@ export const useAuthStore = create<AuthState>()(
             activeAccountId: null,
             isLoading: false,
           })
+          if (!isPublicOrLegal) {
+            redirectToLogin()
+          }
           return
         }
 
@@ -230,7 +259,6 @@ export const useAuthStore = create<AuthState>()(
           }
         }
 
-        set({ isLoading: true })
         try {
           const response = await authApi.getCurrentUser()
           if (response?.user) {
@@ -253,6 +281,7 @@ export const useAuthStore = create<AuthState>()(
               accounts: [],
               isLoading: false,
             })
+            redirectToLogin()
           }
         } catch {
           clearAllCaches()
@@ -265,6 +294,7 @@ export const useAuthStore = create<AuthState>()(
             accounts: [],
             isLoading: false,
           })
+          redirectToLogin()
         }
       },
 
