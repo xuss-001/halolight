@@ -62,14 +62,18 @@ function makeQueryClient() {
 
 let browserQueryClient: QueryClient | undefined = undefined
 
-function getQueryClient() {
+export function getQueryClient() {
   if (typeof window === "undefined") {
-    // Server: 每次创建新的
     return makeQueryClient()
   } else {
-    // Browser: 复用同一个
     if (!browserQueryClient) browserQueryClient = makeQueryClient()
     return browserQueryClient
+  }
+}
+
+export function clearQueryClient() {
+  if (typeof window !== "undefined" && browserQueryClient) {
+    browserQueryClient.clear()
   }
 }
 

@@ -1,7 +1,7 @@
 "use client"
 
 import { Loader2 } from "lucide-react"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import * as React from "react"
 
 import { useAuthStore } from "@/stores/auth-store"
@@ -10,7 +10,6 @@ interface AuthProviderProps {
   children: React.ReactNode
 }
 
-// 公开路由列表
 const publicRoutes = [
   "/login",
   "/register",
@@ -21,6 +20,7 @@ const publicRoutes = [
 export function AuthProvider({ children }: AuthProviderProps) {
   const pathname = usePathname()
   const router = useRouter()
+  const searchParams = useSearchParams()
   const { isAuthenticated, isLoading, checkAuth } = useAuthStore()
   const [isInitialized, setIsInitialized] = React.useState(false)
 
@@ -28,33 +28,43 @@ export function AuthProvider({ children }: AuthProviderProps) {
     pathname.startsWith(route)
   )
 
+  const isLegalRoute = pathname.startsWith("/terms") || pathname.startsWith("/privacy")
+
   React.useEffect(() => {
     const initAuth = async () => {
-      const hasPersistedAuth = localStorage.getItem("auth-storage")
-      // 先标记初始化完成，避免在公开页面被 checkAuth 阻塞导致跳转延迟
-      setIsInitialized(true)
-
-      if (!hasPersistedAuth || isPublicRoute) {
+      try {
         await checkAuth()
+      } finally {
+        setIsInitialized(true)
       }
     }
     initAuth()
-  }, [checkAuth, isPublicRoute])
+  }, [checkAuth])
 
   React.useEffect(() => {
     if (!isInitialized) return
 
-    // 已登录用户访问认证页面时重定向到首页
     if (isAuthenticated && isPublicRoute) {
-      router.push("/")
+      router.replace("/")
+      return
     }
-  }, [isInitialized, isAuthenticated, isPublicRoute, router])
 
-  // 公开路由不显示加载状态，避免登录页面闪烁
-  const shouldShowLoading =
-    !isInitialized || (!isAuthenticated && !isPublicRoute && isLoading)
+    if (!isAuthenticated && !isPublicRoute && !isLegalRoute) {
+      const loginUrl = new URL("/login", window.location.origin)
+      if (pathname !== "/") {
+        loginUrl.searchParams.set("redirect", pathname)
+      }
+      const existingRedirect = searchParams.get("redirect")
+      if (existingRedirect) {
+        loginUrl.searchParams.set("redirect", existingRedirect)
+      }
+      router.replace(loginUrl.toString())
+    }
+  }, [isInitialized, isAuthenticated, isPublicRoute, isLegalRoute, pathname, router, searchParams])
 
-  if (shouldShowLoading) {
+  const shouldShowLoading = !isInitialized || isLoading
+
+  if (shouldShowLoading && !isPublicRoute && !isLegalRoute) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">

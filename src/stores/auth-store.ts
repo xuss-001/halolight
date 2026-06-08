@@ -8,6 +8,21 @@ import {
   RegisterRequest,
   tokenStorage,
 } from "@/lib/api/client"
+import { clearQueryClient } from "@/providers/query-provider"
+import { usePageCacheStore } from "@/hooks/use-keep-alive"
+import { useTabsStore } from "@/stores/tabs-store"
+import { useDashboardStore } from "@/stores/dashboard-store"
+
+function clearAllCaches() {
+  if (typeof window === "undefined") return
+
+  clearQueryClient()
+  usePageCacheStore.getState().clearAllCache()
+  useTabsStore.getState().clearTabs()
+  useDashboardStore.getState().resetToDefault()
+
+  window.scrollTo({ top: 0, left: 0 })
+}
 
 interface AuthState {
   user: AccountWithToken | null
@@ -46,7 +61,7 @@ export const useAuthStore = create<AuthState>()(
         try {
           const response = await authApi.login(data)
 
-          // Token 已在 authApi.login 中通过 tokenStorage.setTokens 存储
+          clearAllCaches()
 
           set({
             user: response.user,
@@ -70,7 +85,7 @@ export const useAuthStore = create<AuthState>()(
         try {
           const response = await authApi.register(data)
 
-          // Token 已在 authApi.register 中通过 tokenStorage.setTokens 存储
+          clearAllCaches()
 
           set({
             user: response.user,
@@ -94,7 +109,7 @@ export const useAuthStore = create<AuthState>()(
         try {
           await authApi.logout()
         } finally {
-          // Token 已在 authApi.logout 中通过 tokenStorage.clear 清除
+          clearAllCaches()
           set({
             user: null,
             token: null,
@@ -113,7 +128,7 @@ export const useAuthStore = create<AuthState>()(
           throw new Error("账号不存在")
         }
 
-        // 切换账号时更新 token
+        clearAllCaches()
         tokenStorage.setTokens(account.token)
         set({
           user: account,
@@ -189,8 +204,8 @@ export const useAuthStore = create<AuthState>()(
         const token = tokenStorage.getAccessToken()
         const { accounts } = get()
 
-        // 如果没有 token，清空状态（真实和Mock模式均适用）
         if (!token) {
+          clearAllCaches()
           set({
             isAuthenticated: false,
             user: null,
@@ -201,7 +216,6 @@ export const useAuthStore = create<AuthState>()(
           return
         }
 
-        // Mock 模式：尝试从缓存的账号列表中查找
         if (process.env.NEXT_PUBLIC_MOCK === "true") {
           const cachedAccount = accounts.find((acc) => acc.token === token)
           if (cachedAccount) {
@@ -216,9 +230,6 @@ export const useAuthStore = create<AuthState>()(
           }
         }
 
-        // 从服务器获取当前用户信息
-        // 真实模式：通过 Authorization 头携带 token
-        // Mock 模式：如果缓存未命中也走这个流程
         set({ isLoading: true })
         try {
           const response = await authApi.getCurrentUser()
@@ -232,6 +243,7 @@ export const useAuthStore = create<AuthState>()(
               isLoading: false,
             })
           } else {
+            clearAllCaches()
             tokenStorage.clear()
             set({
               isAuthenticated: false,
@@ -243,6 +255,7 @@ export const useAuthStore = create<AuthState>()(
             })
           }
         } catch {
+          clearAllCaches()
           tokenStorage.clear()
           set({
             isAuthenticated: false,

@@ -13,6 +13,34 @@ import type {
 } from "./backend-types"
 import { mockRoles } from "./mock-data"
 import type { Permission, Role } from "./types"
+import { clearQueryClient } from "@/providers/query-provider"
+
+let usePageCacheStore: typeof import("@/hooks/use-keep-alive").usePageCacheStore | null = null
+let useTabsStore: typeof import("@/stores/tabs-store").useTabsStore | null = null
+let useDashboardStore: typeof import("@/stores/dashboard-store").useDashboardStore | null = null
+
+if (typeof window !== "undefined") {
+  import("@/hooks/use-keep-alive").then((module) => {
+    usePageCacheStore = module.usePageCacheStore
+  })
+  import("@/stores/tabs-store").then((module) => {
+    useTabsStore = module.useTabsStore
+  })
+  import("@/stores/dashboard-store").then((module) => {
+    useDashboardStore = module.useDashboardStore
+  })
+}
+
+function clearAllCachesOnAuthFailure() {
+  if (typeof window === "undefined") return
+
+  clearQueryClient()
+  usePageCacheStore?.getState().clearAllCache()
+  useTabsStore?.getState().clearTabs()
+  useDashboardStore?.getState().resetToDefault()
+
+  window.scrollTo({ top: 0, left: 0 })
+}
 
 // ============================================================================
 // 环境配置
@@ -197,7 +225,7 @@ async function refreshAccessToken(): Promise<BackendRefreshTokenResponse> {
 
     return response.data
   } catch (error) {
-    // 刷新失败，清除所有 tokens 并跳转登录
+    clearAllCachesOnAuthFailure()
     tokenStorage.clear()
 
     if (typeof window !== "undefined") {
@@ -236,9 +264,9 @@ apiClient.interceptors.response.use(
       _retry?: boolean
     }
 
-    // Mock 模式：简单处理 401 错误
     if (IS_MOCK_MODE) {
       if (error.response?.status === 401) {
+        clearAllCachesOnAuthFailure()
         tokenStorage.clear()
         if (typeof window !== "undefined") {
           window.location.href = "/login"
@@ -247,14 +275,12 @@ apiClient.interceptors.response.use(
       return Promise.reject(error)
     }
 
-    // 真实 API 模式：实现 token 刷新逻辑
-    // 只处理 401 错误且有原始请求配置的情况
     if (error.response?.status !== 401 || !originalRequest) {
       return Promise.reject(error)
     }
 
-    // 如果已经重试过，清除 token 并跳转登录
     if (originalRequest._retry) {
+      clearAllCachesOnAuthFailure()
       tokenStorage.clear()
       if (typeof window !== "undefined") {
         window.location.href = "/login"

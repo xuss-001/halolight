@@ -40,11 +40,8 @@ export function Header({ onMenuClick, onSearchClick }: HeaderProps) {
   const markErrorsRead = useErrorStore((state) => state.markAllRead)
   const clearErrors = useErrorStore((state) => state.clear)
 
-  // 优化：使用 useCallback 缓存回调函数
   const handleLogout = React.useCallback(async () => {
     await logout()
-    // 使用 window.location 强制刷新，避免路由缓存问题
-    window.location.href = "/login"
   }, [logout])
 
   const handleNavigate = React.useCallback((href: string, label: string) => {
