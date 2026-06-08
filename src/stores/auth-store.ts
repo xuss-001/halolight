@@ -12,7 +12,6 @@ import { clearQueryClient } from "@/providers/query-provider"
 import { usePageCacheStore } from "@/hooks/use-keep-alive"
 import { useTabsStore } from "@/stores/tabs-store"
 import { useDashboardStore } from "@/stores/dashboard-store"
-import { isPublicRoute as checkPublicRoute } from "@/config/routes"
 
 function clearAllCaches() {
   if (typeof window === "undefined") return
@@ -222,8 +221,6 @@ export const useAuthStore = create<AuthState>()(
 
         const token = tokenStorage.getAccessToken()
         const { accounts } = get()
-        const pathname = typeof window !== "undefined" ? window.location.pathname : ""
-        const isPublicOrLegal = checkPublicRoute(pathname)
 
         if (!token) {
           clearAllCaches()
@@ -234,9 +231,6 @@ export const useAuthStore = create<AuthState>()(
             activeAccountId: null,
             isLoading: false,
           })
-          if (!isPublicOrLegal) {
-            redirectToLogin()
-          }
           return
         }
 
@@ -276,7 +270,6 @@ export const useAuthStore = create<AuthState>()(
               accounts: [],
               isLoading: false,
             })
-            redirectToLogin()
           }
         } catch {
           clearAllCaches()
@@ -289,7 +282,6 @@ export const useAuthStore = create<AuthState>()(
             accounts: [],
             isLoading: false,
           })
-          redirectToLogin()
         }
       },
 

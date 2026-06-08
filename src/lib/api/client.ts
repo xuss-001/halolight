@@ -109,8 +109,12 @@ export const tokenStorage = {
     rememberDays = 7,
     expiresIn?: number
   ): void => {
+    const accessTokenExpiryDays = expiresIn
+      ? expiresIn / 86400
+      : rememberDays
+
     const cookieOptions = {
-      expires: rememberDays,
+      expires: accessTokenExpiryDays,
       secure: process.env.NODE_ENV === "production",
       sameSite: "strict" as const,
     }
@@ -127,9 +131,12 @@ export const tokenStorage = {
 
     Cookies.set(TOKEN_KEYS.ACCESS, accessToken, cookieOptions)
     if (refreshToken) {
+      const refreshTokenExpiryDays = expiresIn
+        ? (expiresIn * 4) / 86400
+        : rememberDays * 4
       Cookies.set(TOKEN_KEYS.REFRESH, refreshToken, {
         ...cookieOptions,
-        expires: rememberDays * 4,
+        expires: refreshTokenExpiryDays,
       })
     }
   },
