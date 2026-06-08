@@ -11,9 +11,6 @@ import {
  * 包含 CSP、XSS 防护、点击劫持防护等
  */
 function addSecurityHeaders(response: NextResponse): NextResponse {
-  // Content Security Policy - 限制资源加载来源
-  // 注意：'unsafe-inline' 和 'unsafe-eval' 是为了兼容 Next.js 和一些 UI 库
-  // 生产环境建议使用 nonce 替代 unsafe-inline
   const csp = [
     "default-src 'self'",
     "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
@@ -27,26 +24,14 @@ function addSecurityHeaders(response: NextResponse): NextResponse {
   ].join("; ")
 
   response.headers.set("Content-Security-Policy", csp)
-
-  // 防止 XSS 攻击
   response.headers.set("X-Content-Type-Options", "nosniff")
-
-  // 防止点击劫持
   response.headers.set("X-Frame-Options", "DENY")
-
-  // 控制 Referrer 信息泄露
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin")
-
-  // 启用浏览器 XSS 过滤（现代浏览器默认启用）
   response.headers.set("X-XSS-Protection", "1; mode=block")
-
-  // 限制浏览器功能权限
   response.headers.set(
     "Permissions-Policy",
     "camera=(), microphone=(), geolocation=(), interest-cohort=()"
   )
-
-  // HTML 文档不缓存，确保用户获取最新版本
   response.headers.set(
     "Cache-Control",
     "private, no-cache, no-store, max-age=0, must-revalidate"
@@ -55,27 +40,69 @@ function addSecurityHeaders(response: NextResponse): NextResponse {
   return response
 }
 
-export function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl
-  // 兼容真实 API 模式 (accessToken) 和 Mock 模式 (token)
+/**
+ * 清除所有认证相关的 cookie
+ */
+function clearAuthCookies(response: NextResponse): NextResponse {
+  response.cookies.delete("accessToken")
+  response.cookies.delete("refreshToken")
+  response.cookies.delete("token")
+  response.cookies.delete("tokenExpiresAt")
+  return response
+}
+
+/**
+ * 检查 token 是否有效
+ * 1. 检查 token 是否存在
+ * 2. 检查 token 过期时间戳是否存在且未过期
+ */
+function isTokenValid(request: NextRequest): boolean {
   const token =
     request.cookies.get("accessToken")?.value ||
     request.cookies.get("token")?.value
 
+  if (!token) return false
+
+  const expiresAtStr = request.cookies.get("tokenExpiresAt")?.value
+  if (!expiresAtStr) return false
+
+  const expiresAt = parseInt(expiresAtStr, 10)
+  if (isNaN(expiresAt)) return false
+
+  const now = Math.floor(Date.now() / 1000)
+  return now < expiresAt
+}
+
+export function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl
+
   const isPublicRoute = checkPublicRoute(pathname)
   const isAuthRoute = checkAuthRoute(pathname)
+  const hasValidToken = isTokenValid(request)
+  const hasTokenCookie =
+    request.cookies.has("accessToken") || request.cookies.has("token")
 
-  // 如果用户已登录且尝试访问认证页面，重定向到首页
-  if (token && isAuthRoute) {
+  // 如果有 token cookie 但已过期，清除所有 cookie 并重定向到登录页
+  if (hasTokenCookie && !hasValidToken && !isPublicRoute) {
+    const loginUrl = new URL("/login", request.url)
+    loginUrl.searchParams.set("redirect", pathname)
+    const response = NextResponse.redirect(loginUrl)
+    clearAuthCookies(response)
+    return addSecurityHeaders(response)
+  }
+
+  // 如果用户已登录（token 有效）且尝试访问认证页面，重定向到首页
+  if (hasValidToken && isAuthRoute) {
     const response = NextResponse.redirect(new URL("/", request.url))
     return addSecurityHeaders(response)
   }
 
   // 如果用户未登录且尝试访问受保护页面，重定向到登录页
-  if (!token && !isPublicRoute) {
+  if (!hasValidToken && !isPublicRoute) {
     const loginUrl = new URL("/login", request.url)
     loginUrl.searchParams.set("redirect", pathname)
     const response = NextResponse.redirect(loginUrl)
+    clearAuthCookies(response)
     return addSecurityHeaders(response)
   }
 

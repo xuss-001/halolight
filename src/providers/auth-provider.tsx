@@ -5,17 +5,14 @@ import { usePathname, useSearchParams } from "next/navigation"
 import * as React from "react"
 
 import { useAuthStore } from "@/stores/auth-store"
+import {
+  isPublicRoute as checkPublicRoute,
+  isAuthRoute as checkAuthRoute,
+} from "@/config/routes"
 
 interface AuthProviderProps {
   children: React.ReactNode
 }
-
-const publicRoutes = [
-  "/login",
-  "/register",
-  "/forgot-password",
-  "/reset-password",
-]
 
 export function AuthProvider({ children }: AuthProviderProps) {
   const pathname = usePathname()
@@ -23,11 +20,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const { isAuthenticated, isLoading, checkAuth } = useAuthStore()
   const [isInitialized, setIsInitialized] = React.useState(false)
 
-  const isPublicRoute = publicRoutes.some((route) =>
-    pathname.startsWith(route)
-  )
-
-  const isLegalRoute = pathname.startsWith("/terms") || pathname.startsWith("/privacy")
+  const isPublicRoute = checkPublicRoute(pathname)
+  const isAuthRoute = checkAuthRoute(pathname)
 
   React.useEffect(() => {
     const initAuth = async () => {
@@ -43,12 +37,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
   React.useEffect(() => {
     if (!isInitialized) return
 
-    if (isAuthenticated && isPublicRoute) {
+    if (isAuthenticated && isAuthRoute) {
       window.location.href = "/"
       return
     }
 
-    if (!isAuthenticated && !isPublicRoute && !isLegalRoute) {
+    if (!isAuthenticated && !isPublicRoute) {
       const loginUrl = new URL("/login", window.location.origin)
       if (pathname !== "/") {
         loginUrl.searchParams.set("redirect", pathname)
@@ -59,11 +53,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
       }
       window.location.href = loginUrl.toString()
     }
-  }, [isInitialized, isAuthenticated, isPublicRoute, isLegalRoute, pathname, searchParams])
+  }, [isInitialized, isAuthenticated, isAuthRoute, isPublicRoute, pathname, searchParams])
 
   const shouldShowLoading = !isInitialized || isLoading
 
-  if (shouldShowLoading && !isPublicRoute && !isLegalRoute) {
+  if (shouldShowLoading && !isPublicRoute) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">

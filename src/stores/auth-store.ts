@@ -12,6 +12,7 @@ import { clearQueryClient } from "@/providers/query-provider"
 import { usePageCacheStore } from "@/hooks/use-keep-alive"
 import { useTabsStore } from "@/stores/tabs-store"
 import { useDashboardStore } from "@/stores/dashboard-store"
+import { isPublicRoute as checkPublicRoute } from "@/config/routes"
 
 function clearAllCaches() {
   if (typeof window === "undefined") return
@@ -136,7 +137,7 @@ export const useAuthStore = create<AuthState>()(
         }
 
         clearAllCaches()
-        tokenStorage.setTokens(account.token)
+        tokenStorage.setTokens(account.token, undefined, 7, 86400)
         set({
           user: account,
           token: account.token,
@@ -158,7 +159,7 @@ export const useAuthStore = create<AuthState>()(
             null
 
           if (nextUser) {
-            tokenStorage.setTokens(nextUser.token)
+            tokenStorage.setTokens(nextUser.token, undefined, 7, 86400)
             set({
               accounts,
               user: nextUser,
@@ -222,13 +223,7 @@ export const useAuthStore = create<AuthState>()(
         const token = tokenStorage.getAccessToken()
         const { accounts } = get()
         const pathname = typeof window !== "undefined" ? window.location.pathname : ""
-        const isPublicOrLegal = 
-          pathname.startsWith("/login") ||
-          pathname.startsWith("/register") ||
-          pathname.startsWith("/forgot-password") ||
-          pathname.startsWith("/reset-password") ||
-          pathname.startsWith("/terms") ||
-          pathname.startsWith("/privacy")
+        const isPublicOrLegal = checkPublicRoute(pathname)
 
         if (!token) {
           clearAllCaches()

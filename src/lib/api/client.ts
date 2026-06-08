@@ -68,6 +68,7 @@ const TOKEN_KEYS = {
   ACCESS: "accessToken",
   REFRESH: "refreshToken",
   MOCK: "token",
+  EXPIRES_AT: "tokenExpiresAt",
 } as const
 
 /**
@@ -100,17 +101,24 @@ export const tokenStorage = {
    * @param accessToken - 访问令牌
    * @param refreshToken - 刷新令牌（可选）
    * @param rememberDays - 记住天数，默认 7 天
+   * @param expiresIn - token 有效秒数（用于计算精确过期时间）
    */
   setTokens: (
     accessToken: string,
     refreshToken?: string,
-    rememberDays = 7
+    rememberDays = 7,
+    expiresIn?: number
   ): void => {
     const cookieOptions = {
       expires: rememberDays,
       secure: process.env.NODE_ENV === "production",
       sameSite: "strict" as const,
     }
+
+    const expiresAt = expiresIn
+      ? Math.floor(Date.now() / 1000) + expiresIn
+      : Math.floor(Date.now() / 1000) + rememberDays * 86400
+    Cookies.set(TOKEN_KEYS.EXPIRES_AT, String(expiresAt), cookieOptions)
 
     if (IS_MOCK_MODE) {
       Cookies.set(TOKEN_KEYS.MOCK, accessToken, cookieOptions)
@@ -119,12 +127,28 @@ export const tokenStorage = {
 
     Cookies.set(TOKEN_KEYS.ACCESS, accessToken, cookieOptions)
     if (refreshToken) {
-      // refreshToken 有效期为 accessToken 的 4 倍
       Cookies.set(TOKEN_KEYS.REFRESH, refreshToken, {
         ...cookieOptions,
         expires: rememberDays * 4,
       })
     }
+  },
+
+  /**
+   * 获取 token 过期时间戳（秒）
+   */
+  getExpiresAt: (): number | undefined => {
+    const value = Cookies.get(TOKEN_KEYS.EXPIRES_AT)
+    return value ? parseInt(value, 10) : undefined
+  },
+
+  /**
+   * 检查 token 是否已过期
+   */
+  isExpired: (): boolean => {
+    const expiresAt = tokenStorage.getExpiresAt()
+    if (!expiresAt) return true
+    return Math.floor(Date.now() / 1000) >= expiresAt
   },
 
   /**
@@ -134,6 +158,7 @@ export const tokenStorage = {
     Cookies.remove(TOKEN_KEYS.ACCESS)
     Cookies.remove(TOKEN_KEYS.REFRESH)
     Cookies.remove(TOKEN_KEYS.MOCK)
+    Cookies.remove(TOKEN_KEYS.EXPIRES_AT)
   },
 }
 
@@ -218,10 +243,10 @@ async function refreshAccessToken(): Promise<BackendRefreshTokenResponse> {
       }
     )
 
-    const { accessToken, refreshToken: newRefreshToken } = response.data
+    const { accessToken, refreshToken: newRefreshToken, expiresIn } = response.data
 
     // 存储新的 tokens
-    tokenStorage.setTokens(accessToken, newRefreshToken)
+    tokenStorage.setTokens(accessToken, newRefreshToken, 7, expiresIn)
 
     return response.data
   } catch (error) {
@@ -514,7 +539,14 @@ export const authApi = {
    */
   login: async (data: LoginRequest): Promise<LoginResponse> => {
     if (IS_MOCK_MODE) {
-      return mockLogin(data)
+      const response = await mockLogin(data)
+      tokenStorage.setTokens(
+        response.token,
+        undefined,
+        data.remember ? 7 : 1,
+        response.expiresIn
+      )
+      return response
     }
 
     // 真实 API 调用
@@ -532,7 +564,8 @@ export const authApi = {
     tokenStorage.setTokens(
       response.data.accessToken,
       response.data.refreshToken,
-      data.remember ? 7 : 1
+      data.remember ? 7 : 1,
+      response.data.expiresIn
     )
 
     return loginResponse
@@ -543,7 +576,14 @@ export const authApi = {
    */
   register: async (data: RegisterRequest): Promise<LoginResponse> => {
     if (IS_MOCK_MODE) {
-      return mockRegister(data)
+      const response = await mockRegister(data)
+      tokenStorage.setTokens(
+        response.token,
+        undefined,
+        7,
+        response.expiresIn
+      )
+      return response
     }
 
     // 真实 API 调用
@@ -562,7 +602,12 @@ export const authApi = {
     const loginResponse = adaptBackendLoginResponse(response.data)
 
     // 注册后自动登录，默认记住 7 天
-    tokenStorage.setTokens(response.data.accessToken, response.data.refreshToken)
+    tokenStorage.setTokens(
+      response.data.accessToken,
+      response.data.refreshToken,
+      7,
+      response.data.expiresIn
+    )
 
     return loginResponse
   },

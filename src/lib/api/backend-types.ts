@@ -71,6 +71,7 @@ export interface BackendUser {
 export interface BackendLoginResponse {
   accessToken: string
   refreshToken: string
+  expiresIn: number
   user: BackendUser
 }
 
@@ -121,6 +122,7 @@ export interface BackendRegisterRequest {
 export interface BackendRefreshTokenResponse {
   accessToken: string
   refreshToken: string
+  expiresIn: number
 }
 
 // ============================================================================

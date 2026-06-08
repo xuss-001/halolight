@@ -22,12 +22,8 @@ import type { Permission } from "@/lib/api/types"
 // 路由常量
 // ============================================================================
 
-/** 公开路由 - 无需认证即可访问 */
-export const PUBLIC_ROUTES = [
-  "/login",
-  "/register",
-  "/forgot-password",
-  "/reset-password",
+/** 法律条款路由 - 无需认证即可访问 */
+export const LEGAL_ROUTES = [
   "/terms",
   "/privacy",
 ] as const
@@ -39,6 +35,9 @@ export const AUTH_ROUTES = [
   "/forgot-password",
   "/reset-password",
 ] as const
+
+/** 公开路由 - 无需认证即可访问（认证路由 + 法律条款路由） */
+export const PUBLIC_ROUTES = [...AUTH_ROUTES, ...LEGAL_ROUTES] as const
 
 // ============================================================================
 // 路由权限映射
@@ -183,6 +182,20 @@ export function isPublicRoute(pathname: string): boolean {
  */
 export function isAuthRoute(pathname: string): boolean {
   return AUTH_ROUTES.some((route) => pathname.startsWith(route))
+}
+
+/**
+ * 检查路径是否为法律条款路由
+ */
+export function isLegalRoute(pathname: string): boolean {
+  return LEGAL_ROUTES.some((route) => pathname.startsWith(route))
+}
+
+/**
+ * 检查路径是否需要认证
+ */
+export function requiresAuth(pathname: string): boolean {
+  return !isPublicRoute(pathname)
 }
 
 /**
