@@ -1,3 +1,5 @@
+import Cookies from "js-cookie"
+
 import {
   mockCalendarEvents,
   mockChartData,
@@ -9,6 +11,7 @@ import {
   mockUsers,
 } from "./mock-data"
 import type {
+  AccountWithToken,
   ApiResponse,
   CalendarEvent,
   ChartData,
@@ -17,12 +20,82 @@ import type {
   Message,
   Notification,
   PaginatedResponse,
+  Permission,
   Role,
   User,
 } from "./types"
 
 // 模拟网络延迟
 const delay = (ms: number = 500) => new Promise((resolve) => setTimeout(resolve, ms))
+
+const mockAccounts: AccountWithToken[] = [
+  {
+    id: "acc-admin",
+    email: "admin@halolight.h7ml.cn",
+    name: "主账号（管理员）",
+    avatar: "/avatars/1.png",
+    role: mockRoles[0],
+    status: "active",
+    createdAt: new Date().toISOString(),
+    lastLoginAt: new Date().toISOString(),
+    token: "mock_token_acc-admin",
+  },
+  {
+    id: "acc-ops",
+    email: "ops@halolight.h7ml.cn",
+    name: "日常运营账号",
+    avatar: "/avatars/2.png",
+    role: mockRoles[1],
+    status: "active",
+    createdAt: new Date().toISOString(),
+    lastLoginAt: new Date(Date.now() - 1000 * 60 * 60 * 6).toISOString(),
+    token: "mock_token_acc-ops",
+  },
+  {
+    id: "acc-editor",
+    email: "editor@halolight.h7ml.cn",
+    name: "内容编辑账号",
+    avatar: "/avatars/3.png",
+    role: mockRoles[2],
+    status: "active",
+    createdAt: new Date().toISOString(),
+    lastLoginAt: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
+    token: "mock_token_acc-editor",
+  },
+]
+
+const findAccountByToken = (token: string) =>
+  mockAccounts.find((account) => account.token === token)
+
+function getCurrentUser(): AccountWithToken | null {
+  const token = Cookies.get("token")
+  if (!token) return null
+  return findAccountByToken(token) || null
+}
+
+function hasPermission(permission: Permission): boolean {
+  const user = getCurrentUser()
+  if (!user) return false
+
+  const rolePerms = user.role?.permissions ?? []
+  const userPerms = user.permissions ?? []
+  const permissionSet = new Set<string>([...rolePerms, ...userPerms])
+
+  if (permissionSet.has("*") || permissionSet.has("*:*")) return true
+  if (permissionSet.has(permission)) return true
+
+  const [resource, action] = permission.split(":")
+  if (permissionSet.has(`${resource}:*`)) return true
+  if (permissionSet.has(`*:${action}`)) return true
+
+  return false
+}
+
+function checkPermission(permission: Permission): void {
+  if (!hasPermission(permission)) {
+    throw new Error(`权限不足，缺少 ${permission} 权限`)
+  }
+}
 
 // 用户相关 API
 export const userApi = {
@@ -108,6 +181,7 @@ export const userApi = {
     id: string,
     data: Partial<User>
   ): Promise<ApiResponse<User | null>> {
+    checkPermission("users:edit")
     await delay(600)
     const index = mockUsers.findIndex((u) => u.id === id)
     if (index === -1) {
@@ -119,6 +193,7 @@ export const userApi = {
 
   // 删除用户
   async deleteUser(id: string): Promise<ApiResponse<null>> {
+    checkPermission("users:delete")
     await delay(500)
     const index = mockUsers.findIndex((u) => u.id === id)
     if (index === -1) {

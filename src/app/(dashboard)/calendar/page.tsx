@@ -1,5 +1,6 @@
 "use client"
 
+import { zodResolver } from "@hookform/resolvers/zod"
 import { motion } from "framer-motion"
 import {
   Calendar as CalendarIcon,
@@ -13,6 +14,8 @@ import {
   Video,
 } from "lucide-react"
 import * as React from "react"
+import { FormProvider, useForm, type UseFormReturn } from "react-hook-form"
+import * as z from "zod"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -26,11 +29,102 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { InputClear } from "@/components/ui/input-clear"
+import { InputClear, InputClearForm } from "@/components/ui/input-clear"
+import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { useCalendarEvents, useCreateCalendarEvent } from "@/hooks"
 import { CalendarEvent } from "@/lib/api/services"
 import { cn } from "@/lib/utils"
+
+const eventSchema = z.object({
+  title: z.string().min(1, "请输入日程标题"),
+  date: z.string().min(1, "请选择日期"),
+  startTime: z.string().min(1, "请选择开始时间"),
+  endTime: z.string().min(1, "请选择结束时间"),
+  type: z.string().optional(),
+  location: z.string().optional(),
+})
+
+type EventFormData = z.infer<typeof eventSchema>
+
+interface EventFormDialogContentProps {
+  form: UseFormReturn<EventFormData>
+  onSubmit: (data: EventFormData) => void
+  onCancel: () => void
+  isSubmitting: boolean
+}
+
+function EventFormDialogContent({
+  form,
+  onSubmit,
+  onCancel,
+  isSubmitting,
+}: EventFormDialogContentProps) {
+  return (
+    <FormProvider {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <div className="grid gap-4 py-4">
+          <div className="grid gap-2">
+            <Label htmlFor="title">标题</Label>
+            <InputClearForm id="title" name="title" placeholder="输入日程标题" />
+            {form.formState.errors.title && (
+              <p className="text-sm text-destructive">{form.formState.errors.title.message}</p>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="date">日期</Label>
+              <InputClearForm id="date" name="date" type="date" />
+              {form.formState.errors.date && (
+                <p className="text-sm text-destructive">{form.formState.errors.date.message}</p>
+              )}
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="type">类型</Label>
+              <InputClearForm id="type" name="type" placeholder="会议" />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="startTime">开始时间</Label>
+              <InputClearForm id="startTime" name="startTime" type="time" />
+              {form.formState.errors.startTime && (
+                <p className="text-sm text-destructive">{form.formState.errors.startTime.message}</p>
+              )}
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="endTime">结束时间</Label>
+              <InputClearForm id="endTime" name="endTime" type="time" />
+              {form.formState.errors.endTime && (
+                <p className="text-sm text-destructive">{form.formState.errors.endTime.message}</p>
+              )}
+            </div>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="location">地点</Label>
+            <InputClearForm id="location" name="location" placeholder="会议室或线上链接" />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              onCancel()
+              form.reset()
+            }}
+          >
+            取消
+          </Button>
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            创建
+          </Button>
+        </DialogFooter>
+      </form>
+    </FormProvider>
+  )
+}
 
 const typeColors: Record<string, string> = {
   meeting: "bg-blue-500",
@@ -83,6 +177,45 @@ export default function CalendarPage() {
   const [selectedDate, setSelectedDate] = React.useState(new Date())
   const [isAddEventOpen, setIsAddEventOpen] = React.useState(false)
 
+  const selectedDateStr = formatDate(selectedDate)
+  const todayDateStr = formatDate(new Date())
+
+  const form = useForm<EventFormData>({
+    resolver: zodResolver(eventSchema),
+    defaultValues: {
+      title: "",
+      date: selectedDateStr,
+      startTime: "09:00",
+      endTime: "10:00",
+      type: "",
+      location: "",
+    },
+  })
+
+  const handleCloseAddDialog = React.useCallback(() => {
+    setIsAddEventOpen(false)
+    form.reset()
+  }, [form])
+
+  React.useEffect(() => {
+    form.setValue("date", selectedDateStr)
+  }, [selectedDateStr, form])
+
+  const handleCreateEvent = async (formData: EventFormData) => {
+    const start = `${formData.date}T${formData.startTime}:00`
+    const end = `${formData.date}T${formData.endTime}:00`
+
+    await createEvent.mutateAsync({
+      title: formData.title,
+      start,
+      end,
+      type: (formData.type as "meeting" | "task" | "reminder" | "holiday") || "meeting",
+      location: formData.location,
+    })
+
+    handleCloseAddDialog()
+  }
+
   const year = currentDate.getFullYear()
   const month = currentDate.getMonth()
 
@@ -109,8 +242,6 @@ export default function CalendarPage() {
     return events.filter((event: CalendarEvent) => getDateFromEvent(event) === date)
   }
 
-  const selectedDateStr = formatDate(selectedDate)
-  const todayDateStr = formatDate(new Date())
   const selectedEvents = getEventsForDate(selectedDateStr)
 
   const calendarDays = React.useMemo(() => {
@@ -165,9 +296,16 @@ export default function CalendarPage() {
           <div>
             <h1 className="text-3xl font-bold tracking-tight">日程安排</h1>
           </div>
-          <Dialog open={isAddEventOpen} onOpenChange={setIsAddEventOpen}>
+          <Dialog open={isAddEventOpen} onOpenChange={handleCloseAddDialog}>
             <DialogTrigger asChild>
-              <Button>
+              <Button onClick={() => form.reset({
+                title: "",
+                date: selectedDateStr,
+                startTime: "09:00",
+                endTime: "10:00",
+                type: "",
+                location: "",
+              })}>
                 <Plus className="mr-2 h-4 w-4" />
                 新建日程
               </Button>
@@ -177,45 +315,12 @@ export default function CalendarPage() {
                 <DialogTitle>新建日程</DialogTitle>
                 <DialogDescription>添加新的日程或任务</DialogDescription>
               </DialogHeader>
-              <div className="grid gap-4 py-4">
-                <div className="grid gap-2">
-                  <label className="text-sm font-medium">标题</label>
-                  <InputClear placeholder="输入日程标题" />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="grid gap-2">
-                    <label className="text-sm font-medium">日期</label>
-                    <InputClear type="date" defaultValue={selectedDateStr} />
-                  </div>
-                  <div className="grid gap-2">
-                    <label className="text-sm font-medium">类型</label>
-                    <InputClear placeholder="会议" />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="grid gap-2">
-                    <label className="text-sm font-medium">开始时间</label>
-                    <InputClear type="time" defaultValue="09:00" />
-                  </div>
-                  <div className="grid gap-2">
-                    <label className="text-sm font-medium">结束时间</label>
-                    <InputClear type="time" defaultValue="10:00" />
-                  </div>
-                </div>
-                <div className="grid gap-2">
-                  <label className="text-sm font-medium">地点</label>
-                  <InputClear placeholder="会议室或线上链接" />
-                </div>
-              </div>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setIsAddEventOpen(false)}>
-                  取消
-                </Button>
-                <Button onClick={() => setIsAddEventOpen(false)} disabled={createEvent.isPending}>
-                  {createEvent.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  创建
-                </Button>
-              </DialogFooter>
+              <EventFormDialogContent
+                form={form}
+                onSubmit={handleCreateEvent}
+                onCancel={handleCloseAddDialog}
+                isSubmitting={createEvent.isPending}
+              />
             </DialogContent>
           </Dialog>
         </motion.div>

@@ -5,10 +5,82 @@ import { cookies } from "next/headers"
 
 import { adaptBackendUser } from "@/lib/api/adapters"
 import type { BackendUser } from "@/lib/api/backend-types"
-import type { User } from "@/lib/api/types"
+import { mockRoles } from "@/lib/api/mock-data"
+import type { Permission, User } from "@/lib/api/types"
 
 const API_BASE = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "/api"
 const IS_MOCK_MODE = process.env.NEXT_PUBLIC_MOCK === "true"
+
+const mockAccounts = [
+  {
+    id: "acc-admin",
+    email: "admin@halolight.h7ml.cn",
+    name: "主账号（管理员）",
+    avatar: "/avatars/1.png",
+    role: mockRoles[0],
+    status: "active" as const,
+    createdAt: new Date().toISOString(),
+    lastLoginAt: new Date().toISOString(),
+    token: "mock_token_acc-admin",
+  },
+  {
+    id: "acc-ops",
+    email: "ops@halolight.h7ml.cn",
+    name: "日常运营账号",
+    avatar: "/avatars/2.png",
+    role: mockRoles[1],
+    status: "active" as const,
+    createdAt: new Date().toISOString(),
+    lastLoginAt: new Date(Date.now() - 1000 * 60 * 60 * 6).toISOString(),
+    token: "mock_token_acc-ops",
+  },
+  {
+    id: "acc-editor",
+    email: "editor@halolight.h7ml.cn",
+    name: "内容编辑账号",
+    avatar: "/avatars/3.png",
+    role: mockRoles[2],
+    status: "active" as const,
+    createdAt: new Date().toISOString(),
+    lastLoginAt: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
+    token: "mock_token_acc-editor",
+  },
+]
+
+const findAccountByToken = (token: string) =>
+  mockAccounts.find((account) => account.token === token)
+
+async function getCurrentUserServer() {
+  const cookieStore = await cookies()
+  const token = cookieStore.get("token")?.value
+  if (!token) return null
+  return findAccountByToken(token) || null
+}
+
+async function hasPermissionServer(permission: Permission): Promise<boolean> {
+  const user = await getCurrentUserServer()
+  if (!user) return false
+
+  const rolePerms = user.role?.permissions ?? []
+  const userPerms = (user as { permissions?: Permission[] }).permissions ?? []
+  const permissionSet = new Set<string>([...rolePerms, ...userPerms])
+
+  if (permissionSet.has("*") || permissionSet.has("*:*")) return true
+  if (permissionSet.has(permission)) return true
+
+  const [resource, action] = permission.split(":")
+  if (permissionSet.has(`${resource}:*`)) return true
+  if (permissionSet.has(`*:${action}`)) return true
+
+  return false
+}
+
+async function checkPermissionServer(permission: Permission): Promise<void> {
+  const hasPerm = await hasPermissionServer(permission)
+  if (!hasPerm) {
+    throw new Error(`权限不足，缺少 ${permission} 权限`)
+  }
+}
 
 // ============================================================================
 // 类型定义
@@ -342,6 +414,7 @@ export async function updateUserAction(
   formData: Partial<UserFormData>
 ): Promise<ActionResult<User>> {
   try {
+    await checkPermissionServer("users:edit")
     if (IS_MOCK_MODE) {
       const user = await serverFetch<User>(`/users/${id}`, {
         method: "PUT",
@@ -381,6 +454,7 @@ export async function updateUserAction(
  */
 export async function deleteUserAction(id: string): Promise<ActionResult> {
   try {
+    await checkPermissionServer("users:delete")
     await serverFetch<void>(`/users/${id}`, {
       method: "DELETE",
     })
@@ -404,6 +478,7 @@ export async function batchDeleteUsersAction(
   ids: string[]
 ): Promise<ActionResult> {
   try {
+    await checkPermissionServer("users:delete")
     await serverFetch<void>("/users/batch-delete", {
       method: "POST",
       body: JSON.stringify({ ids }),
@@ -429,6 +504,7 @@ export async function updateUserStatusAction(
   status: "active" | "inactive" | "suspended"
 ): Promise<ActionResult<User>> {
   try {
+    await checkPermissionServer("users:edit")
     if (IS_MOCK_MODE) {
       const user = await serverFetch<User>(`/users/${id}/status`, {
         method: "PATCH",

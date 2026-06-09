@@ -60,6 +60,7 @@ import { useCreateUser, useDeleteUser, useRoles, useUpdateUser, useUsers } from 
 import type { Role, User } from "@/lib/api/services"
 import { type UserFormData, userSchema } from "@/lib/validations/schemas"
 import { PermissionGuard, usePermission } from "@/providers/permission-provider"
+import { useDebounce } from "@/lib/utils"
 
 const statusMap = {
   active: { label: "活跃", variant: "default" as const },
@@ -215,11 +216,13 @@ export default function UsersPage() {
 
   usePermission()
 
+  const debouncedSearch = useDebounce(search, 300)
+
   // React Query hooks
   const { data, isLoading, error } = useUsers({
     page,
     pageSize: 10,
-    search,
+    search: debouncedSearch,
     status: statusFilter,
     role: roleFilter,
   })
