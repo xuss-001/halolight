@@ -6,6 +6,7 @@ import { MockProvider } from "@/components/mock-provider"
 import { TdkManager } from "@/components/tdk-manager"
 import { CookieConsent } from "@/components/ui/cookie-consent"
 import { useClearQueryCacheOnUserChange } from "@/hooks/use-dashboard-data"
+import { cleanupOrphanedStorage, setupStorageCleanup } from "@/lib/auth-utils"
 import { AuthProvider } from "@/providers/auth-provider"
 import { ErrorProvider } from "@/providers/error-provider"
 import { PermissionProvider } from "@/providers/permission-provider"
@@ -16,6 +17,16 @@ import { WebSocketProvider } from "@/providers/websocket-provider"
 // 内部组件：处理用户变化时的缓存清理
 function QueryCacheManager() {
   useClearQueryCacheOnUserChange()
+  return null
+}
+
+// 内部组件：处理 localStorage 数据清理
+function StorageCleanupManager() {
+  React.useEffect(() => {
+    cleanupOrphanedStorage()
+    return setupStorageCleanup()
+  }, [])
+
   return null
 }
 
@@ -41,6 +52,7 @@ export function AppProviders({ children }: AppProvidersProps) {
       <MockProvider>
         <QueryProvider>
           <QueryCacheManager />
+          <StorageCleanupManager />
           <AuthProvider>
             <PermissionProvider>
               <WebSocketProvider>
