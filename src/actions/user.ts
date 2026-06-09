@@ -5,50 +5,11 @@ import { cookies } from "next/headers"
 
 import { adaptBackendUser } from "@/lib/api/adapters"
 import type { BackendUser } from "@/lib/api/backend-types"
-import { mockRoles } from "@/lib/api/mock-data"
+import { findAccountByToken } from "@/lib/api/mock-data"
 import type { Permission, User } from "@/lib/api/types"
 
 const API_BASE = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || "/api"
 const IS_MOCK_MODE = process.env.NEXT_PUBLIC_MOCK === "true"
-
-const mockAccounts = [
-  {
-    id: "acc-admin",
-    email: "admin@halolight.h7ml.cn",
-    name: "主账号（管理员）",
-    avatar: "/avatars/1.png",
-    role: mockRoles[0],
-    status: "active" as const,
-    createdAt: new Date().toISOString(),
-    lastLoginAt: new Date().toISOString(),
-    token: "mock_token_acc-admin",
-  },
-  {
-    id: "acc-ops",
-    email: "ops@halolight.h7ml.cn",
-    name: "日常运营账号",
-    avatar: "/avatars/2.png",
-    role: mockRoles[1],
-    status: "active" as const,
-    createdAt: new Date().toISOString(),
-    lastLoginAt: new Date(Date.now() - 1000 * 60 * 60 * 6).toISOString(),
-    token: "mock_token_acc-ops",
-  },
-  {
-    id: "acc-editor",
-    email: "editor@halolight.h7ml.cn",
-    name: "内容编辑账号",
-    avatar: "/avatars/3.png",
-    role: mockRoles[2],
-    status: "active" as const,
-    createdAt: new Date().toISOString(),
-    lastLoginAt: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
-    token: "mock_token_acc-editor",
-  },
-]
-
-const findAccountByToken = (token: string) =>
-  mockAccounts.find((account) => account.token === token)
 
 async function getCurrentUserServer() {
   const cookieStore = await cookies()
@@ -374,6 +335,7 @@ export async function createUserAction(
   formData: UserFormData
 ): Promise<ActionResult<User>> {
   try {
+    await checkPermissionServer("users:create")
     if (IS_MOCK_MODE) {
       const user = await serverFetch<User>("/users", {
         method: "POST",

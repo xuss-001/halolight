@@ -19,10 +19,29 @@ export function debounce<T extends (...args: Parameters<T>) => void>(
 
 export function useDebounce<T>(value: T, delay: number = 300): T {
   const [debouncedValue, setDebouncedValue] = React.useState(value)
+  const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const latestValueRef = React.useRef(value)
 
   React.useEffect(() => {
-    const timer = setTimeout(() => setDebouncedValue(value), delay)
-    return () => clearTimeout(timer)
+    latestValueRef.current = value
+  }, [value])
+
+  React.useEffect(() => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current)
+    }
+
+    timerRef.current = setTimeout(() => {
+      setDebouncedValue(latestValueRef.current)
+      timerRef.current = null
+    }, delay)
+
+    return () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current)
+        timerRef.current = null
+      }
+    }
   }, [value, delay])
 
   return debouncedValue

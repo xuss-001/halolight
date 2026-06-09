@@ -1,4 +1,5 @@
 import type {
+  AccountWithToken,
   CalendarEvent,
   ChartData,
   DashboardStats,
@@ -7,7 +8,7 @@ import type {
   Notification,
   Role,
   User,
-} from "./types"
+} from "./client"
 
 // 预定义角色
 export const mockRoles: Role[] = [
@@ -305,3 +306,48 @@ export const mockCalendarEvents: CalendarEvent[] = [
     color: "#f59e0b",
   },
 ]
+
+// Mock 账号列表（统一数据源，避免多处重复维护）
+export const mockAccounts: AccountWithToken[] = [
+  {
+    id: "acc-admin",
+    email: "admin@halolight.h7ml.cn",
+    name: "主账号（管理员）",
+    avatar: "/avatars/1.png",
+    role: mockRoles[0],
+    status: "active",
+    createdAt: new Date().toISOString(),
+    lastLoginAt: new Date().toISOString(),
+    token: "mock_token_acc-admin",
+  },
+  {
+    id: "acc-ops",
+    email: "ops@halolight.h7ml.cn",
+    name: "日常运营账号",
+    avatar: "/avatars/2.png",
+    role: mockRoles[1],
+    status: "active",
+    createdAt: new Date().toISOString(),
+    lastLoginAt: new Date(Date.now() - 1000 * 60 * 60 * 6).toISOString(),
+    token: "mock_token_acc-ops",
+  },
+  {
+    id: "acc-editor",
+    email: "editor@halolight.h7ml.cn",
+    name: "内容编辑账号",
+    avatar: "/avatars/3.png",
+    role: mockRoles[2],
+    status: "active",
+    createdAt: new Date().toISOString(),
+    lastLoginAt: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
+    token: "mock_token_acc-editor",
+  },
+]
+
+export const buildToken = (accountId: string) => `mock_token_${accountId}`
+
+export const findAccountByEmail = (email: string) =>
+  mockAccounts.find((account) => account.email === email)
+
+export const findAccountByToken = (token: string) =>
+  mockAccounts.find((account) => account.token === token)

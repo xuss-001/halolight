@@ -1,6 +1,7 @@
 import Cookies from "js-cookie"
 
 import {
+  findAccountByToken,
   mockCalendarEvents,
   mockChartData,
   mockDashboardStats,
@@ -11,7 +12,6 @@ import {
   mockUsers,
 } from "./mock-data"
 import type {
-  AccountWithToken,
   ApiResponse,
   CalendarEvent,
   ChartData,
@@ -28,46 +28,7 @@ import type {
 // 模拟网络延迟
 const delay = (ms: number = 500) => new Promise((resolve) => setTimeout(resolve, ms))
 
-const mockAccounts: AccountWithToken[] = [
-  {
-    id: "acc-admin",
-    email: "admin@halolight.h7ml.cn",
-    name: "主账号（管理员）",
-    avatar: "/avatars/1.png",
-    role: mockRoles[0],
-    status: "active",
-    createdAt: new Date().toISOString(),
-    lastLoginAt: new Date().toISOString(),
-    token: "mock_token_acc-admin",
-  },
-  {
-    id: "acc-ops",
-    email: "ops@halolight.h7ml.cn",
-    name: "日常运营账号",
-    avatar: "/avatars/2.png",
-    role: mockRoles[1],
-    status: "active",
-    createdAt: new Date().toISOString(),
-    lastLoginAt: new Date(Date.now() - 1000 * 60 * 60 * 6).toISOString(),
-    token: "mock_token_acc-ops",
-  },
-  {
-    id: "acc-editor",
-    email: "editor@halolight.h7ml.cn",
-    name: "内容编辑账号",
-    avatar: "/avatars/3.png",
-    role: mockRoles[2],
-    status: "active",
-    createdAt: new Date().toISOString(),
-    lastLoginAt: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
-    token: "mock_token_acc-editor",
-  },
-]
-
-const findAccountByToken = (token: string) =>
-  mockAccounts.find((account) => account.token === token)
-
-function getCurrentUser(): AccountWithToken | null {
+function getCurrentUser() {
   const token = Cookies.get("token")
   if (!token) return null
   return findAccountByToken(token) || null
@@ -78,7 +39,7 @@ function hasPermission(permission: Permission): boolean {
   if (!user) return false
 
   const rolePerms = user.role?.permissions ?? []
-  const userPerms = user.permissions ?? []
+  const userPerms = (user as { permissions?: Permission[] }).permissions ?? []
   const permissionSet = new Set<string>([...rolePerms, ...userPerms])
 
   if (permissionSet.has("*") || permissionSet.has("*:*")) return true
@@ -162,6 +123,7 @@ export const userApi = {
   async createUser(
     data: Omit<User, "id" | "createdAt" | "lastLoginAt">
   ): Promise<ApiResponse<User>> {
+    checkPermission("users:create")
     await delay(800)
     const newUser: User = {
       ...data,

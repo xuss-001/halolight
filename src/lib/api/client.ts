@@ -11,7 +11,13 @@ import type {
   BackendLoginResponse,
   BackendRefreshTokenResponse,
 } from "./backend-types"
-import { mockRoles } from "./mock-data"
+import {
+  buildToken,
+  findAccountByEmail,
+  findAccountByToken,
+  mockAccounts,
+  mockRoles,
+} from "./mock-data"
 import type { Permission, Role } from "./types"
 
 // ============================================================================
@@ -365,50 +371,7 @@ export interface CurrentUserResponse {
   accounts: AccountWithToken[]
 }
 
-// 内置多账号示例（模拟多租户/多角色）
-const mockAccounts: AccountWithToken[] = [
-  {
-    id: "acc-admin",
-    email: "admin@halolight.h7ml.cn",
-    name: "主账号（管理员）",
-    avatar: "/avatars/1.png",
-    role: mockRoles[0],
-    status: "active",
-    createdAt: new Date().toISOString(),
-    lastLoginAt: new Date().toISOString(),
-    token: "mock_token_acc-admin",
-  },
-  {
-    id: "acc-ops",
-    email: "ops@halolight.h7ml.cn",
-    name: "日常运营账号",
-    avatar: "/avatars/2.png",
-    role: mockRoles[1],
-    status: "active",
-    createdAt: new Date().toISOString(),
-    lastLoginAt: new Date(Date.now() - 1000 * 60 * 60 * 6).toISOString(),
-    token: "mock_token_acc-ops",
-  },
-  {
-    id: "acc-editor",
-    email: "editor@halolight.h7ml.cn",
-    name: "内容编辑账号",
-    avatar: "/avatars/3.png",
-    role: mockRoles[2],
-    status: "active",
-    createdAt: new Date().toISOString(),
-    lastLoginAt: new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString(),
-    token: "mock_token_acc-editor",
-  },
-]
 
-const buildToken = (accountId: string) => `mock_token_${accountId}`
-
-const findAccountByEmail = (email: string) =>
-  mockAccounts.find((account) => account.email === email)
-
-const findAccountByToken = (token: string) =>
-  mockAccounts.find((account) => account.token === token)
 
 // ============================================================================
 // Mock API 函数（Mock 模式使用）
