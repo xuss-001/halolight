@@ -4,14 +4,7 @@ import { usePathname } from "next/navigation"
 import * as React from "react"
 import { create } from "zustand"
 
-import { useAuthStore } from "@/stores/auth-store"
-
-const getUserId = () => {
-  const state = useAuthStore.getState()
-  return state.user?.id || "anonymous"
-}
-
-const getCacheKey = (key: string) => `${getUserId()}:${key}`
+import { createUserCacheKey, getCurrentUserId, subscribeToAccountChange } from "@/lib/auth-utils"
 
 // 页面状态缓存
 interface PageState {
@@ -27,24 +20,24 @@ interface PageCacheStore {
   getPageState: (path: string) => PageState | undefined
   clearPageState: (path: string) => void
   clearAllCache: () => void
-  clearUserCache: () => void
+  clearUserCache: (userId?: string) => void
 }
 
 export const usePageCacheStore = create<PageCacheStore>((set, get) => ({
   cache: new Map(),
 
   setPageState: (path, state) => {
-    const cacheKey = getCacheKey(path)
+    const cacheKey = createUserCacheKey(path)
     const cache = new Map(get().cache)
     const existing = cache.get(cacheKey) || { scrollY: 0, timestamp: Date.now() }
     cache.set(cacheKey, { ...existing, ...state, timestamp: Date.now() })
     set({ cache })
   },
 
-  getPageState: (path) => get().cache.get(getCacheKey(path)),
+  getPageState: (path) => get().cache.get(createUserCacheKey(path)),
 
   clearPageState: (path) => {
-    const cacheKey = getCacheKey(path)
+    const cacheKey = createUserCacheKey(path)
     const cache = new Map(get().cache)
     cache.delete(cacheKey)
     set({ cache })
@@ -52,11 +45,11 @@ export const usePageCacheStore = create<PageCacheStore>((set, get) => ({
 
   clearAllCache: () => set({ cache: new Map() }),
 
-  clearUserCache: () => {
-    const userId = getUserId()
+  clearUserCache: (userId) => {
+    const targetUserId = userId || getCurrentUserId()
     const cache = new Map(get().cache)
     cache.forEach((_, key) => {
-      if (key.startsWith(`${userId}:`)) {
+      if (key.startsWith(`${targetUserId}:`)) {
         cache.delete(key)
       }
     })
@@ -64,17 +57,11 @@ export const usePageCacheStore = create<PageCacheStore>((set, get) => ({
   },
 }))
 
-let currentUserId: string | null = null
-
-const checkUserChange = () => {
-  const userId = getUserId()
-  if (userId !== currentUserId) {
-    currentUserId = userId
-    usePageCacheStore.getState().clearUserCache()
+subscribeToAccountChange((newUserId, prevUserId) => {
+  if (prevUserId) {
+    usePageCacheStore.getState().clearUserCache(prevUserId)
   }
-}
-
-useAuthStore.subscribe(checkUserChange)
+})
 
 // Hook: 自动保存和恢复滚动位置
 export function useScrollRestore() {

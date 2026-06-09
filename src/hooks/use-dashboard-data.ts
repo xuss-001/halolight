@@ -2,19 +2,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import * as React from "react"
 
 import { tokenStorage } from "@/lib/api/client"
-import { useAuthStore } from "@/stores/auth-store"
+import { getCurrentUserId, subscribeToAccountChange } from "@/lib/auth-utils"
 
 type ApiResponse<T> = { code: number; message: string; data: T }
 
 const IS_MOCK_MODE = process.env.NEXT_PUBLIC_MOCK === "true"
 
-const getUserId = () => {
-  const state = useAuthStore.getState()
-  return state.user?.id || "anonymous"
-}
-
 // 查询键工厂 - 动态包含用户ID
-const getQueryKey = (type: string) => ["dashboard", getUserId(), type] as const
+const getQueryKey = (type: string) => ["dashboard", getCurrentUserId(), type] as const
 
 async function fetcher<T>(url: string): Promise<T> {
   const headers: Record<string, string> = {
@@ -56,7 +51,7 @@ export interface DashboardStats {
 }
 
 export function useDashboardStats() {
-  const userId = getUserId()
+  const userId = getCurrentUserId()
   return useQuery({
     queryKey: ["dashboard", userId, "stats"],
     queryFn: () => fetcher<DashboardStats>("/api/dashboard/stats"),
@@ -64,7 +59,7 @@ export function useDashboardStats() {
 }
 
 export function useDashboardVisits() {
-  const userId = getUserId()
+  const userId = getCurrentUserId()
   return useQuery({
     queryKey: ["dashboard", userId, "visits"],
     queryFn: () => fetcher<Array<{ date: string; visits: number; uniqueVisitors: number; pageViews: number }>>(
@@ -74,7 +69,7 @@ export function useDashboardVisits() {
 }
 
 export function useDashboardSales() {
-  const userId = getUserId()
+  const userId = getCurrentUserId()
   return useQuery({
     queryKey: ["dashboard", userId, "sales"],
     queryFn: () => fetcher<Array<{ month: string; sales: number; profit: number }>>("/api/dashboard/sales"),
@@ -82,7 +77,7 @@ export function useDashboardSales() {
 }
 
 export function useDashboardPie() {
-  const userId = getUserId()
+  const userId = getCurrentUserId()
   return useQuery({
     queryKey: ["dashboard", userId, "pie"],
     queryFn: () => fetcher<Array<{ name: string; value: number }>>("/api/dashboard/pie"),
@@ -90,7 +85,7 @@ export function useDashboardPie() {
 }
 
 export function useDashboardTasks() {
-  const userId = getUserId()
+  const userId = getCurrentUserId()
   return useQuery({
     queryKey: ["dashboard", userId, "tasks"],
     queryFn: () => fetcher<Array<{ id: string; title: string; status: "pending" | "in_progress" | "done" }>>(
@@ -100,7 +95,7 @@ export function useDashboardTasks() {
 }
 
 export function useDashboardNotifications() {
-  const userId = getUserId()
+  const userId = getCurrentUserId()
   return useQuery({
     queryKey: ["dashboard", userId, "notifications"],
     queryFn: () => fetcher<Array<{ id: string; title: string; type: string; time: string }>>("/api/notifications"),
@@ -108,7 +103,7 @@ export function useDashboardNotifications() {
 }
 
 export function useDashboardUsers() {
-  const userId = getUserId()
+  const userId = getCurrentUserId()
   return useQuery({
     queryKey: ["dashboard", userId, "users"],
     queryFn: async () => {
@@ -121,7 +116,7 @@ export function useDashboardUsers() {
 }
 
 export function useDashboardCalendar() {
-  const userId = getUserId()
+  const userId = getCurrentUserId()
   return useQuery({
     queryKey: ["dashboard", userId, "calendar"],
     queryFn: () => fetcher<Array<{ id: string; title: string; start: string; end?: string }>>(
@@ -132,7 +127,7 @@ export function useDashboardCalendar() {
 
 export function useDashboardRefresh() {
   const qc = useQueryClient()
-  const userId = getUserId()
+  const userId = getCurrentUserId()
   const refresh = async () => {
     await qc.invalidateQueries({
       predicate: (query) =>
@@ -147,19 +142,10 @@ export function useDashboardRefresh() {
 // Hook: 监听用户变化，清理查询缓存
 export function useClearQueryCacheOnUserChange() {
   const qc = useQueryClient()
-  const prevUserIdRef = React.useRef<string | null>(null)
 
   React.useEffect(() => {
-    const checkUserChange = () => {
-      const currentUserId = getUserId()
-      if (prevUserIdRef.current && prevUserIdRef.current !== currentUserId) {
-        // 清理所有查询缓存
-        qc.clear()
-      }
-      prevUserIdRef.current = currentUserId
-    }
-
-    const unsubscribe = useAuthStore.subscribe(checkUserChange)
-    return unsubscribe
+    return subscribeToAccountChange(() => {
+      qc.clear()
+    })
   }, [qc])
 }

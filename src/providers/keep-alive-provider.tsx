@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation"
 import * as React from "react"
 
-import { useAuthStore } from "@/stores/auth-store"
+import { createUserCacheKey, useAccountChangeEffect } from "@/lib/auth-utils"
 import { useTabsStore } from "@/stores/tabs-store"
 
 interface CacheItem {
@@ -22,13 +22,6 @@ const KeepAliveContext = React.createContext<KeepAliveContextType | null>(null)
 // 最大缓存页面数
 const MAX_CACHE_SIZE = 10
 
-const getUserId = () => {
-  const state = useAuthStore.getState()
-  return state.user?.id || "anonymous"
-}
-
-const getCacheKey = (key: string) => `${getUserId()}:${key}`
-
 export function KeepAliveProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const { tabs } = useTabsStore()
@@ -36,26 +29,16 @@ export function KeepAliveProvider({ children }: { children: React.ReactNode }) {
     () => new Map()
   )
   const [activePath, setActivePath] = React.useState(pathname)
-  const [currentUserId, setCurrentUserId] = React.useState<string>(getUserId())
 
-  // 监听用户变化，清理缓存
-  React.useEffect(() => {
-    const checkUserChange = () => {
-      const userId = getUserId()
-      if (userId !== currentUserId) {
-        setCurrentUserId(userId)
-        setCachedPages(new Map())
-        setActivePath(pathname)
-      }
-    }
-
-    const unsubscribe = useAuthStore.subscribe(checkUserChange)
-    return unsubscribe
-  }, [currentUserId, pathname])
+  // 监听账号变化，清理缓存
+  useAccountChangeEffect(() => {
+    setCachedPages(new Map())
+    setActivePath(pathname)
+  })
 
   // 保存当前页面的滚动位置
   const saveScrollPosition = React.useCallback(() => {
-    const currentPath = getCacheKey(activePath)
+    const currentPath = createUserCacheKey(activePath)
     if (cachedPages.has(currentPath)) {
       const cached = cachedPages.get(currentPath)!
       cached.scrollPosition = window.scrollY
@@ -66,7 +49,7 @@ export function KeepAliveProvider({ children }: { children: React.ReactNode }) {
   // 恢复页面的滚动位置
   const restoreScrollPosition = React.useCallback(
     (path: string) => {
-      const cacheKey = getCacheKey(path)
+      const cacheKey = createUserCacheKey(path)
       const cached = cachedPages.get(cacheKey)
       if (cached) {
         // 使用 requestAnimationFrame 确保 DOM 已更新
@@ -98,7 +81,7 @@ export function KeepAliveProvider({ children }: { children: React.ReactNode }) {
 
   // 清理不在标签中的缓存
   React.useEffect(() => {
-    const tabPaths = new Set(tabs.map((tab) => getCacheKey(tab.path)))
+    const tabPaths = new Set(tabs.map((tab) => createUserCacheKey(tab.path)))
     const newCache = new Map<string, CacheItem>()
 
     cachedPages.forEach((item, key) => {
@@ -135,30 +118,20 @@ interface KeepAliveProps {
 export function KeepAlive({ children, cacheKey }: KeepAliveProps) {
   const pathname = usePathname()
   const baseKey = cacheKey || pathname
-  const key = getCacheKey(baseKey)
+  const key = createUserCacheKey(baseKey)
   const { tabs } = useTabsStore()
   const containerRef = React.useRef<HTMLDivElement>(null)
   const cachedContentRef = React.useRef<Map<string, HTMLDivElement>>(new Map())
   const [mounted, setMounted] = React.useState(false)
-  const [currentUserId, setCurrentUserId] = React.useState<string>(getUserId())
 
   React.useEffect(() => {
     setMounted(true)
   }, [])
 
-  // 监听用户变化，清理缓存
-  React.useEffect(() => {
-    const checkUserChange = () => {
-      const userId = getUserId()
-      if (userId !== currentUserId) {
-        setCurrentUserId(userId)
-        cachedContentRef.current.clear()
-      }
-    }
-
-    const unsubscribe = useAuthStore.subscribe(checkUserChange)
-    return unsubscribe
-  }, [currentUserId])
+  // 监听账号变化，清理缓存
+  useAccountChangeEffect(() => {
+    cachedContentRef.current.clear()
+  })
 
   // 缓存当前内容
   React.useEffect(() => {
@@ -175,7 +148,7 @@ export function KeepAlive({ children, cacheKey }: KeepAliveProps) {
 
   // 清理不在标签中的缓存
   React.useEffect(() => {
-    const tabPaths = new Set(tabs.map((tab) => getCacheKey(tab.path)))
+    const tabPaths = new Set(tabs.map((tab) => createUserCacheKey(tab.path)))
     cachedContentRef.current.forEach((_, cachedKey) => {
       if (!tabPaths.has(cachedKey)) {
         cachedContentRef.current.delete(cachedKey)

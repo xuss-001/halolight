@@ -1,16 +1,11 @@
 import { useQuery } from "@tanstack/react-query"
 
 import { dashboardService } from "@/lib/api/services"
-import { useAuthStore } from "@/stores/auth-store"
-
-const getUserId = () => {
-  const state = useAuthStore.getState()
-  return state.user?.id || "anonymous"
-}
+import { getCurrentUserId } from "@/lib/auth-utils"
 
 // 查询键 - 动态获取用户ID
 export const dashboardKeys = {
-  all: () => ["dashboard", getUserId()] as const,
+  all: () => ["dashboard", getCurrentUserId()] as const,
   stats: () => [...dashboardKeys.all(), "stats"] as const,
   visits: () => [...dashboardKeys.all(), "visits"] as const,
   sales: () => [...dashboardKeys.all(), "sales"] as const,
