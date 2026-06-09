@@ -6,7 +6,7 @@ import { MockProvider } from "@/components/mock-provider"
 import { TdkManager } from "@/components/tdk-manager"
 import { CookieConsent } from "@/components/ui/cookie-consent"
 import { useClearQueryCacheOnUserChange } from "@/hooks/use-dashboard-data"
-import { cleanupOrphanedStorage, setupStorageCleanup } from "@/lib/auth-utils"
+import { setupStorageCleanup } from "@/lib/auth-utils"
 import { AuthProvider } from "@/providers/auth-provider"
 import { ErrorProvider } from "@/providers/error-provider"
 import { PermissionProvider } from "@/providers/permission-provider"
@@ -23,7 +23,6 @@ function QueryCacheManager() {
 // 内部组件：处理 localStorage 数据清理
 function StorageCleanupManager() {
   React.useEffect(() => {
-    cleanupOrphanedStorage()
     return setupStorageCleanup()
   }, [])
 

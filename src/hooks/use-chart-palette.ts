@@ -1,4 +1,3 @@
-import { useTheme } from "next-themes"
 import * as React from "react"
 
 type ChartPalette = {
@@ -22,10 +21,10 @@ const fallback: ChartPalette = {
 }
 
 export function useChartPalette(): ChartPalette {
-  const { resolvedTheme } = useTheme()
   const [palette, setPalette] = React.useState<ChartPalette>(fallback)
-  const debounceTimerRef = React.useRef<NodeJS.Timeout | null>(null)
+  const animationFrameRef = React.useRef<number | null>(null)
   const observerRef = React.useRef<MutationObserver | null>(null)
+  const paletteRef = React.useRef<ChartPalette>(fallback)
 
   const readPalette = React.useCallback((): ChartPalette => {
     if (typeof window === "undefined") return fallback
@@ -42,19 +41,38 @@ export function useChartPalette(): ChartPalette {
     }
   }, [])
 
+  const isPaletteEqual = React.useCallback((a: ChartPalette, b: ChartPalette): boolean => {
+    return (
+      a.primary === b.primary &&
+      a.secondary === b.secondary &&
+      a.tertiary === b.tertiary &&
+      a.quaternary === b.quaternary &&
+      a.quinary === b.quinary &&
+      a.positive === b.positive &&
+      a.negative === b.negative
+    )
+  }, [])
+
   const scheduleUpdate = React.useCallback(() => {
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current)
+    if (animationFrameRef.current !== null) {
+      cancelAnimationFrame(animationFrameRef.current)
     }
-    debounceTimerRef.current = setTimeout(() => {
-      setPalette(readPalette())
-    }, 50)
-  }, [readPalette])
+    animationFrameRef.current = requestAnimationFrame(() => {
+      const newPalette = readPalette()
+      if (!isPaletteEqual(paletteRef.current, newPalette)) {
+        paletteRef.current = newPalette
+        setPalette(newPalette)
+      }
+      animationFrameRef.current = null
+    })
+  }, [readPalette, isPaletteEqual])
 
   React.useEffect(() => {
     if (typeof window === "undefined") return
 
-    setPalette(readPalette())
+    const initialPalette = readPalette()
+    paletteRef.current = initialPalette
+    setPalette(initialPalette)
 
     if (!observerRef.current) {
       observerRef.current = new MutationObserver((mutations) => {
@@ -72,15 +90,11 @@ export function useChartPalette(): ChartPalette {
     }
 
     return () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current)
+      if (animationFrameRef.current !== null) {
+        cancelAnimationFrame(animationFrameRef.current)
       }
     }
   }, [readPalette, scheduleUpdate])
-
-  React.useEffect(() => {
-    scheduleUpdate()
-  }, [resolvedTheme, scheduleUpdate])
 
   return palette
 }

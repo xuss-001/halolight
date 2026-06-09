@@ -61,6 +61,9 @@ export function useAccountChangeEffect(
   }, [])
 }
 
+// 已知的存储 key 前缀
+const STORAGE_KEY_PREFIXES = ["dashboard-storage-", "tabs-storage-"]
+
 // 清理指定用户的 localStorage 数据
 function clearUserStorage(userId: string): void {
   if (typeof window === "undefined" || !window.localStorage) return
@@ -70,33 +73,11 @@ function clearUserStorage(userId: string): void {
 
   for (let i = 0; i < storage.length; i++) {
     const key = storage.key(i)
-    if (key && key.includes(userId)) {
-      keysToRemove.push(key)
-    }
-  }
-
-  keysToRemove.forEach((key) => storage.removeItem(key))
-}
-
-// 清理不属于当前用户的旧 persist 数据
-export function cleanupOrphanedStorage(): void {
-  if (typeof window === "undefined" || !window.localStorage) return
-
-  const currentUserId = getCurrentUserId()
-  const storage = window.localStorage
-  const knownPrefixes = ["dashboard-storage-", "tabs-storage-"]
-  const keysToRemove: string[] = []
-
-  for (let i = 0; i < storage.length; i++) {
-    const key = storage.key(i)
     if (!key) continue
 
-    for (const prefix of knownPrefixes) {
-      if (key.startsWith(prefix)) {
-        const keyUserId = key.slice(prefix.length)
-        if (keyUserId !== currentUserId) {
-          keysToRemove.push(key)
-        }
+    for (const prefix of STORAGE_KEY_PREFIXES) {
+      if (key.startsWith(`${prefix}${userId}`)) {
+        keysToRemove.push(key)
         break
       }
     }
