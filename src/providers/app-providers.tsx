@@ -10,6 +10,7 @@ import { ErrorProvider } from "@/providers/error-provider"
 import { PermissionProvider } from "@/providers/permission-provider"
 import { QueryProvider } from "@/providers/query-provider"
 import { ThemeProvider } from "@/providers/theme-provider"
+import { ToastProvider } from "@/providers/toast-provider"
 import { WebSocketProvider } from "@/providers/websocket-provider"
 
 interface AppProvidersProps {
@@ -21,31 +22,34 @@ interface AppProvidersProps {
  *
  * Provider 层级说明（从外到内）：
  * 1. ThemeProvider - 主题管理，最外层以确保所有组件可访问主题
- * 2. MockProvider - Mock 数据拦截，在实际请求之前处理
- * 3. QueryProvider - React Query 客户端，管理所有数据请求
- * 4. AuthProvider - 认证状态管理，依赖 QueryProvider
- * 5. PermissionProvider - 权限管理，依赖 AuthProvider 获取用户信息
- * 6. WebSocketProvider - WebSocket 连接，依赖认证状态
- * 7. ErrorProvider - 错误收集与展示，最内层以捕获所有错误
+ * 2. ToastProvider - Toast 提示，全局可用
+ * 3. MockProvider - Mock 数据拦截，在实际请求之前处理
+ * 4. QueryProvider - React Query 客户端，管理所有数据请求
+ * 5. AuthProvider - 认证状态管理，依赖 QueryProvider
+ * 6. PermissionProvider - 权限管理，依赖 AuthProvider 获取用户信息
+ * 7. WebSocketProvider - WebSocket 连接，依赖认证状态
+ * 8. ErrorProvider - 错误收集与展示，最内层以捕获所有错误
  */
 export function AppProviders({ children }: AppProvidersProps) {
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-      <MockProvider>
-        <QueryProvider>
-          <AuthProvider>
-            <PermissionProvider>
-              <WebSocketProvider>
-                <ErrorProvider>
-                  <TdkManager />
-                  {children}
-                </ErrorProvider>
-              </WebSocketProvider>
-            </PermissionProvider>
-          </AuthProvider>
-        </QueryProvider>
-      </MockProvider>
-      <CookieConsent />
+      <ToastProvider>
+        <MockProvider>
+          <QueryProvider>
+            <AuthProvider>
+              <PermissionProvider>
+                <WebSocketProvider>
+                  <ErrorProvider>
+                    <TdkManager />
+                    {children}
+                  </ErrorProvider>
+                </WebSocketProvider>
+              </PermissionProvider>
+            </AuthProvider>
+          </QueryProvider>
+        </MockProvider>
+        <CookieConsent />
+      </ToastProvider>
     </ThemeProvider>
   )
 }

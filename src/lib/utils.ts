@@ -6,15 +6,30 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+export interface DebouncedFunction<T extends (...args: Parameters<T>) => void> {
+  (...args: Parameters<T>): void
+  cancel: () => void
+}
+
 export function debounce<T extends (...args: Parameters<T>) => void>(
   func: T,
   wait: number
-): (...args: Parameters<T>) => void {
+): DebouncedFunction<T> {
   let timeout: ReturnType<typeof setTimeout> | null = null
-  return (...args: Parameters<T>) => {
+
+  const debounced = (...args: Parameters<T>) => {
     if (timeout) clearTimeout(timeout)
     timeout = setTimeout(() => func(...args), wait)
   }
+
+  debounced.cancel = () => {
+    if (timeout) {
+      clearTimeout(timeout)
+      timeout = null
+    }
+  }
+
+  return debounced
 }
 
 export function useDebounce<T>(value: T, delay: number = 300): T {

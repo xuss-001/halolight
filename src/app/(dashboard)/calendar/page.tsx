@@ -35,6 +35,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { useCalendarEvents, useCreateCalendarEvent } from "@/hooks"
 import { CalendarEvent } from "@/lib/api/services"
 import { cn } from "@/lib/utils"
+import { useToast } from "@/providers/toast-provider"
 
 const eventSchema = z.object({
   title: z.string().min(1, "请输入日程标题"),
@@ -172,6 +173,7 @@ function getDateFromEvent(event: CalendarEvent): string {
 export default function CalendarPage() {
   const { data: events = [], isLoading } = useCalendarEvents()
   const createEvent = useCreateCalendarEvent()
+  const toast = useToast()
 
   const [currentDate, setCurrentDate] = React.useState(new Date())
   const [selectedDate, setSelectedDate] = React.useState(new Date())
@@ -202,18 +204,26 @@ export default function CalendarPage() {
   }, [selectedDateStr, form])
 
   const handleCreateEvent = async (formData: EventFormData) => {
-    const start = `${formData.date}T${formData.startTime}:00`
-    const end = `${formData.date}T${formData.endTime}:00`
+    try {
+      const start = `${formData.date}T${formData.startTime}:00`
+      const end = `${formData.date}T${formData.endTime}:00`
 
-    await createEvent.mutateAsync({
-      title: formData.title,
-      start,
-      end,
-      type: (formData.type as "meeting" | "task" | "reminder" | "holiday") || "meeting",
-      location: formData.location,
-    })
+      await createEvent.mutateAsync({
+        title: formData.title,
+        start,
+        end,
+        type: (formData.type as "meeting" | "task" | "reminder" | "holiday") || "meeting",
+        location: formData.location,
+      })
 
-    handleCloseAddDialog()
+      toast.success("日程创建成功", `"${formData.title}" 已添加到日历`)
+      handleCloseAddDialog()
+    } catch (error) {
+      toast.error(
+        "日程创建失败",
+        error instanceof Error ? error.message : "请稍后重试"
+      )
+    }
   }
 
   const year = currentDate.getFullYear()
