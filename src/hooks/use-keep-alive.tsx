@@ -4,6 +4,15 @@ import { usePathname } from "next/navigation"
 import * as React from "react"
 import { create } from "zustand"
 
+import { useAuthStore } from "@/stores/auth-store"
+
+const getUserId = () => {
+  const state = useAuthStore.getState()
+  return state.user?.id || "anonymous"
+}
+
+const getCacheKey = (key: string) => `${getUserId()}:${key}`
+
 // 页面状态缓存
 interface PageState {
   scrollY: number
@@ -18,28 +27,54 @@ interface PageCacheStore {
   getPageState: (path: string) => PageState | undefined
   clearPageState: (path: string) => void
   clearAllCache: () => void
+  clearUserCache: () => void
 }
 
 export const usePageCacheStore = create<PageCacheStore>((set, get) => ({
   cache: new Map(),
 
   setPageState: (path, state) => {
+    const cacheKey = getCacheKey(path)
     const cache = new Map(get().cache)
-    const existing = cache.get(path) || { scrollY: 0, timestamp: Date.now() }
-    cache.set(path, { ...existing, ...state, timestamp: Date.now() })
+    const existing = cache.get(cacheKey) || { scrollY: 0, timestamp: Date.now() }
+    cache.set(cacheKey, { ...existing, ...state, timestamp: Date.now() })
     set({ cache })
   },
 
-  getPageState: (path) => get().cache.get(path),
+  getPageState: (path) => get().cache.get(getCacheKey(path)),
 
   clearPageState: (path) => {
+    const cacheKey = getCacheKey(path)
     const cache = new Map(get().cache)
-    cache.delete(path)
+    cache.delete(cacheKey)
     set({ cache })
   },
 
   clearAllCache: () => set({ cache: new Map() }),
+
+  clearUserCache: () => {
+    const userId = getUserId()
+    const cache = new Map(get().cache)
+    cache.forEach((_, key) => {
+      if (key.startsWith(`${userId}:`)) {
+        cache.delete(key)
+      }
+    })
+    set({ cache })
+  },
 }))
+
+let currentUserId: string | null = null
+
+const checkUserChange = () => {
+  const userId = getUserId()
+  if (userId !== currentUserId) {
+    currentUserId = userId
+    usePageCacheStore.getState().clearUserCache()
+  }
+}
+
+useAuthStore.subscribe(checkUserChange)
 
 // Hook: 自动保存和恢复滚动位置
 export function useScrollRestore() {

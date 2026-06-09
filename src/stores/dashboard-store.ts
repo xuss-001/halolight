@@ -2,6 +2,8 @@ import type { Layout } from "react-grid-layout"
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 
+import { useAuthStore } from "@/stores/auth-store"
+
 // 仪表盘小部件类型
 export type WidgetType =
   | "stats"
@@ -64,6 +66,11 @@ const defaultLayouts: DashboardLayout[] = [
   { i: "calendar-1", x: 4, y: 10, w: 4, h: 4, minW: 3, minH: 3 },
   { i: "quick-actions-1", x: 8, y: 10, w: 4, h: 4, minW: 3, minH: 3 },
 ]
+
+const getUserId = () => {
+  const state = useAuthStore.getState()
+  return state.user?.id || "anonymous"
+}
 
 export const useDashboardStore = create<DashboardState>()(
   persist(
@@ -128,7 +135,7 @@ export const useDashboardStore = create<DashboardState>()(
         }),
     }),
     {
-      name: "dashboard-storage",
+      name: () => `dashboard-storage-${getUserId()}`,
       partialize: (state) => ({
         widgets: state.widgets,
         layouts: state.layouts,
@@ -136,6 +143,22 @@ export const useDashboardStore = create<DashboardState>()(
     }
   )
 )
+
+let currentUserId: string | null = null
+
+const checkUserChange = () => {
+  const userId = getUserId()
+  if (userId !== currentUserId) {
+    currentUserId = userId
+    useDashboardStore.persist.rehydrate()
+  }
+}
+
+useAuthStore.subscribe(checkUserChange)
+
+export const useDashboardStoreActions = {
+  handleUserChange: checkUserChange,
+}
 
 // 可用的小部件模板
 export const widgetTemplates: Array<{

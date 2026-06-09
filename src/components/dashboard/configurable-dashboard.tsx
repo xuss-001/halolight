@@ -163,12 +163,13 @@ function LineChartWidget({ isMobile }: { isMobile?: boolean }) {
   const { data, isLoading } = useDashboardVisits()
   const lineData = data?.map((item) => ({ month: item.date, value: item.visits })) ?? []
   const chartHeight = isMobile ? 200 : 260
+  const gradientId = React.useId()
   return (
     <div style={{ height: chartHeight }}>
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={isLoading ? [] : lineData}>
           <defs>
-            <linearGradient id="widgetLine" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor={palette.primary} stopOpacity={0.35} />
               <stop offset="95%" stopColor={palette.primary} stopOpacity={0} />
             </linearGradient>
@@ -188,7 +189,7 @@ function LineChartWidget({ isMobile }: { isMobile?: boolean }) {
             dataKey="value"
             stroke={palette.primary}
             fillOpacity={1}
-            fill="url(#widgetLine)"
+            fill={`url(#${gradientId})`}
             strokeWidth={2}
           />
         </AreaChart>
@@ -229,16 +230,23 @@ function BarChartWidget({ isMobile }: { isMobile?: boolean }) {
 function PieChartWidget({ isMobile }: { isMobile?: boolean }) {
   const palette = useChartPalette()
   const { data, isLoading } = useDashboardPie()
+  const paletteColors = React.useMemo(
+    () => [palette.primary, palette.secondary, palette.tertiary, palette.quaternary, palette.quinary],
+    [palette.primary, palette.quaternary, palette.quinary, palette.secondary, palette.tertiary]
+  )
   const pieData = React.useMemo(() => {
-    const paletteColors = [palette.primary, palette.secondary, palette.tertiary, palette.quaternary, palette.quinary]
     return (data ?? []).map((item, idx) => ({ ...item, color: paletteColors[idx % paletteColors.length] }))
-  }, [data, palette.primary, palette.quaternary, palette.quinary, palette.secondary, palette.tertiary])
+  }, [data, paletteColors])
   const chartHeight = isMobile ? 220 : 260
+  const chartKey = React.useMemo(
+    () => `${palette.primary}-${palette.secondary}-${palette.tertiary}`,
+    [palette.primary, palette.secondary, palette.tertiary]
+  )
   return (
     <div className="h-full flex flex-col gap-4">
       <div style={{ height: chartHeight }}>
         <ResponsiveContainer width="100%" height="100%">
-          <RePieChart>
+          <RePieChart key={chartKey}>
             <Pie
               data={isLoading ? [] : pieData}
               cx="50%"
@@ -264,7 +272,7 @@ function PieChartWidget({ isMobile }: { isMobile?: boolean }) {
       </div>
       <div className="flex flex-wrap justify-center gap-3">
         {pieData.map((item, index) => (
-          <div key={index} className="flex items-center gap-2">
+          <div key={`${index}-${item.color}`} className="flex items-center gap-2">
             <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
             <span className="text-xs text-muted-foreground">{item.name}</span>
           </div>

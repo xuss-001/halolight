@@ -1,17 +1,23 @@
 import { useQuery } from "@tanstack/react-query"
 
 import { dashboardService } from "@/lib/api/services"
+import { useAuthStore } from "@/stores/auth-store"
 
-// 查询键
+const getUserId = () => {
+  const state = useAuthStore.getState()
+  return state.user?.id || "anonymous"
+}
+
+// 查询键 - 动态获取用户ID
 export const dashboardKeys = {
-  all: ["dashboard"] as const,
-  stats: () => [...dashboardKeys.all, "stats"] as const,
-  visits: () => [...dashboardKeys.all, "visits"] as const,
-  sales: () => [...dashboardKeys.all, "sales"] as const,
-  products: () => [...dashboardKeys.all, "products"] as const,
-  orders: () => [...dashboardKeys.all, "orders"] as const,
-  activities: () => [...dashboardKeys.all, "activities"] as const,
-  overview: () => [...dashboardKeys.all, "overview"] as const,
+  all: () => ["dashboard", getUserId()] as const,
+  stats: () => [...dashboardKeys.all(), "stats"] as const,
+  visits: () => [...dashboardKeys.all(), "visits"] as const,
+  sales: () => [...dashboardKeys.all(), "sales"] as const,
+  products: () => [...dashboardKeys.all(), "products"] as const,
+  orders: () => [...dashboardKeys.all(), "orders"] as const,
+  activities: () => [...dashboardKeys.all(), "activities"] as const,
+  overview: () => [...dashboardKeys.all(), "overview"] as const,
 }
 
 // 获取仪表盘统计

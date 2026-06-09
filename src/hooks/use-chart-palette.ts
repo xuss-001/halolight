@@ -24,41 +24,63 @@ const fallback: ChartPalette = {
 export function useChartPalette(): ChartPalette {
   const { resolvedTheme } = useTheme()
   const [palette, setPalette] = React.useState<ChartPalette>(fallback)
+  const debounceTimerRef = React.useRef<NodeJS.Timeout | null>(null)
+  const observerRef = React.useRef<MutationObserver | null>(null)
+
+  const readPalette = React.useCallback((): ChartPalette => {
+    if (typeof window === "undefined") return fallback
+    const root = getComputedStyle(document.documentElement)
+    const read = (key: string, fb: string) => root.getPropertyValue(key).trim() || fb
+    return {
+      primary: read("--chart-1", fallback.primary),
+      secondary: read("--chart-2", fallback.secondary),
+      tertiary: read("--chart-3", fallback.tertiary),
+      quaternary: read("--chart-4", fallback.quaternary),
+      quinary: read("--chart-5", fallback.quinary),
+      positive: read("--chart-1", fallback.positive),
+      negative: read("--chart-5", fallback.negative),
+    }
+  }, [])
+
+  const scheduleUpdate = React.useCallback(() => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current)
+    }
+    debounceTimerRef.current = setTimeout(() => {
+      setPalette(readPalette())
+    }, 50)
+  }, [readPalette])
 
   React.useEffect(() => {
     if (typeof window === "undefined") return
 
-    const root = getComputedStyle(document.documentElement)
-    const read = (key: string, fb: string) => (root.getPropertyValue(key).trim() || fb)
+    setPalette(readPalette())
 
-    const update = () => {
-      const next = {
-        primary: read("--chart-1", fallback.primary),
-        secondary: read("--chart-2", fallback.secondary),
-        tertiary: read("--chart-3", fallback.tertiary),
-        quaternary: read("--chart-4", fallback.quaternary),
-        quinary: read("--chart-5", fallback.quinary),
-        positive: read("--chart-1", fallback.positive),
-        negative: read("--chart-5", fallback.negative),
-      }
-      setPalette(next)
+    if (!observerRef.current) {
+      observerRef.current = new MutationObserver((mutations) => {
+        for (const mutation of mutations) {
+          if (mutation.type === "attributes") {
+            scheduleUpdate()
+            break
+          }
+        }
+      })
+      observerRef.current.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["class", "data-skin"],
+      })
     }
 
-    update()
-
-    // 监听 data-skin / class 变化，确保切换主题或皮肤时实时更新
-    const observer = new MutationObserver((mutations) => {
-      for (const mutation of mutations) {
-        if (mutation.type === "attributes") {
-          update()
-          break
-        }
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current)
       }
-    })
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-skin"] })
+    }
+  }, [readPalette, scheduleUpdate])
 
-    return () => observer.disconnect()
-  }, [resolvedTheme])
+  React.useEffect(() => {
+    scheduleUpdate()
+  }, [resolvedTheme, scheduleUpdate])
 
   return palette
 }

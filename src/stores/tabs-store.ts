@@ -1,6 +1,8 @@
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 
+import { useAuthStore } from "@/stores/auth-store"
+
 export interface Tab {
   id: string
   title: string
@@ -29,6 +31,11 @@ const homeTab: Tab = {
   title: "首页",
   path: "/",
   closable: false,
+}
+
+const getUserId = () => {
+  const state = useAuthStore.getState()
+  return state.user?.id || "anonymous"
 }
 
 export const useTabsStore = create<TabsState>()(
@@ -116,7 +123,7 @@ export const useTabsStore = create<TabsState>()(
       },
     }),
     {
-      name: "tabs-storage",
+      name: () => `tabs-storage-${getUserId()}`,
       partialize: (state) => ({
         tabs: state.tabs,
         activeTabId: state.activeTabId,
@@ -124,3 +131,19 @@ export const useTabsStore = create<TabsState>()(
     }
   )
 )
+
+let currentUserId: string | null = null
+
+const checkUserChange = () => {
+  const userId = getUserId()
+  if (userId !== currentUserId) {
+    currentUserId = userId
+    useTabsStore.persist.rehydrate()
+  }
+}
+
+useAuthStore.subscribe(checkUserChange)
+
+export const useTabsStoreActions = {
+  handleUserChange: checkUserChange,
+}

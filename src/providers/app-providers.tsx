@@ -5,12 +5,19 @@ import * as React from "react"
 import { MockProvider } from "@/components/mock-provider"
 import { TdkManager } from "@/components/tdk-manager"
 import { CookieConsent } from "@/components/ui/cookie-consent"
+import { useClearQueryCacheOnUserChange } from "@/hooks/use-dashboard-data"
 import { AuthProvider } from "@/providers/auth-provider"
 import { ErrorProvider } from "@/providers/error-provider"
 import { PermissionProvider } from "@/providers/permission-provider"
 import { QueryProvider } from "@/providers/query-provider"
 import { ThemeProvider } from "@/providers/theme-provider"
 import { WebSocketProvider } from "@/providers/websocket-provider"
+
+// 内部组件：处理用户变化时的缓存清理
+function QueryCacheManager() {
+  useClearQueryCacheOnUserChange()
+  return null
+}
 
 interface AppProvidersProps {
   children: React.ReactNode
@@ -33,6 +40,7 @@ export function AppProviders({ children }: AppProvidersProps) {
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
       <MockProvider>
         <QueryProvider>
+          <QueryCacheManager />
           <AuthProvider>
             <PermissionProvider>
               <WebSocketProvider>
